@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calgary TMC Live Update Ticker</title>
+
+<style>
+  :root{
+    --bg:#06111d;
+    --panel:#0b1b2c;
+    --border:#173653;
+    --text:#eef6ff;
+    --muted:#8fa8bd;
+    --red:#ff4d4f;
+    --orange:#ff9f1a;
+    --yellow:#ffd43b;
+    --blue:#42a5ff;
+    --green:#4fd56b;
+  }
+
+  *{box-sizing:border-box}
+
+  html,body{
+    margin:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    font-family:Inter,Segoe UI,Arial,sans-serif;
+    background:transparent;
+    color:var(--text);
+  }
+
+  body{
+    padding:8px;
+  }
+
+  .ticker-shell{
+    width:100%;
+    height:94px;
+    display:flex;
+    align-items:stretch;
+    overflow:hidden;
+    border:1px solid var(--border);
+    border-radius:0;
+    background:linear-gradient(180deg,rgba(10,28,46,.98),rgba(6,18,31,.98));
+    box-shadow:0 8px 26px rgba(0,0,0,.28);
+  }
+
+  .title-block{
+    width:220px;
+    flex:0 0 220px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:0 18px;
+    background:linear-gradient(135deg,#102b45,#0b2035);
+    border-right:1px solid var(--border);
+    z-index:3;
+  }
+
+  .pulse{
+    width:12px;
+    height:12px;
+    border-radius:50%;
+    background:var(--green);
+    box-shadow:0 0 0 0 rgba(79,213,107,.5);
+    animation:pulse 1.7s infinite;
+  }
+
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(79,213,107,.5)}
+    70%{box-shadow:0 0 0 9px rgba(79,213,107,0)}
+    100%{box-shadow:0 0 0 0 rgba(79,213,107,0)}
+  }
+
+  .title-text strong{
+    display:block;
+    font-size:15px;
+    letter-spacing:.7px;
+  }
+
+  .title-text span{
+    display:block;
+    color:var(--muted);
+    margin-top:5px;
+    font-size:11px;
+  }
+
+  .viewport{
+    position:relative;
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+  }
+
+  .viewport:before,
+  .viewport:after{
+    content:"";
+    position:absolute;
+    top:0;
+    bottom:0;
+    width:55px;
+    z-index:2;
+    pointer-events:none;
+  }
+
+  .viewport:before{
+    left:0;
+    background:linear-gradient(90deg,#091a2c,transparent);
+  }
+
+  .viewport:after{
+    right:0;
+    background:linear-gradient(270deg,#071521,transparent);
+  }
+
+  .track{
+    height:100%;
+    width:max-content;
+    display:flex;
+    align-items:center;
+    gap:18px;
+    padding-left:40px;
+    animation:scroll 52s linear infinite;
+    will-change:transform;
+  }
+
+  .viewport:hover .track{
+    animation-play-state:paused;
+  }
+
+  @keyframes scroll{
+    from{transform:translateX(0)}
+    to{transform:translateX(-50%)}
+  }
+
+  .update{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    min-width:max-content;
+    padding:11px 15px;
+    border:1px solid rgba(84,131,169,.28);
+    border-radius:0;
+    background:rgba(12,34,55,.72);
+  }
+
+  .badge{
+    min-width:82px;
+    text-align:center;
+    padding:5px 9px;
+    border-radius:0;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:.4px;
+  }
+
+  .incident{
+    background:rgba(255,77,79,.16);
+    color:#ff7678;
+    border:1px solid rgba(255,77,79,.35)
+  }
+
+  .warning{
+    background:rgba(255,159,26,.16);
+    color:#ffb341;
+    border:1px solid rgba(255,159,26,.35)
+  }
+
+  .watch{
+    background:rgba(255,212,59,.14);
+    color:#ffe274;
+    border:1px solid rgba(255,212,59,.30)
+  }
+
+  .statement{
+    background:rgba(66,165,255,.14);
+    color:#7bc1ff;
+    border:1px solid rgba(66,165,255,.30)
+  }
+
+  .clear{
+    background:rgba(79,213,107,.14);
+    color:#74df84;
+    border:1px solid rgba(79,213,107,.28)
+  }
+
+  .message{
+    font-size:14px;
+    font-weight:600;
+    white-space:nowrap;
+  }
+
+  .time{
+    font-size:11px;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+
+  .right-block{
+    width:140px;
+    flex:0 0 140px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    border-left:1px solid var(--border);
+    background:#081827;
+    z-index:3;
+  }
+
+  .clock{
+    font-size:18px;
+    font-weight:800;
+  }
+
+  .refresh{
+    margin-top:6px;
+    color:var(--muted);
+    font-size:10px;
+  }
+
+  .error{
+    color:#ff8d8f;
+  }
+
+  @media(max-width:850px){
+    .title-block{
+      width:165px;
+      flex-basis:165px;
+      padding:0 10px
+    }
+
+    .right-block{
+      width:100px;
+      flex-basis:100px
+    }
+
+    .message{
+      font-size:12px
+    }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="ticker-shell">
+
+  <div class="title-block">
+    <div class="pulse" id="pulse"></div>
+
+    <div class="title-text">
+      <strong>LIVE UPDATES</strong>
+      <span>Traffic + Weather</span>
+    </div>
+  </div>
+
+  <div class="viewport">
+
+    <div class="track" id="track">
+
+      <div class="update">
+        <span class="badge statement">LOADING</span>
+
+        <span class="message">
+          Connecting to Calgary traffic and Environment Canada alerts…
+        </span>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="right-block">
+
+    <div class="clock" id="clock">
+      --:--
+    </div>
+
+    <div class="refresh" id="refresh">
+      Waiting…
+    </div>
+
+  </div>
+
+</div>
+
+
+<script>
+
+const INCIDENT_API =
+  "https://data.calgary.ca/resource/4jah-h97u.json?$order=modified_dt%20DESC&$limit=20";
+
+
+/*
+Environment and Climate Change Canada
+
+Calgary-area bounding box:
+
+West:  -114.35
+South:  50.80
+East:  -113.80
+North:  51.25
+*/
+
+const WEATHER_API =
+  "https://api.weather.gc.ca/collections/weather-alerts/items?f=json&bbox=-114.35,50.80,-113.80,51.25&limit=100";
+
+
+const track =
+  document.getElementById("track");
+
+
+function escapeHTML(value){
+
+  return String(value ?? "")
+
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+}
+
+
+
+function localTime(dateValue){
+
+  if(!dateValue) return "";
+
+  const d =
+    new Date(dateValue);
+
+  if(Number.isNaN(d.getTime()))
+    return "";
+
+  return d.toLocaleString(
+    "en-CA",
+    {
+      timeZone:"America/Edmonton",
+      month:"short",
+      day:"numeric",
+      hour:"2-digit",
+      minute:"2-digit"
+    }
+  );
+}
+
+
+
+function shortText(text,max=145){
+
+  text =
+    String(text || "")
+      .replace(/\s+/g," ")
+      .trim();
+
+  if(text.length <= max)
+    return text;
+
+  return text
+    .slice(0,max-1)
+    .trim() + "…";
+}
+
+
+
+function getWeatherClass(props){
+
+  const type = String(
+    props.alert_type ||
+    props.status_en ||
+    props.risk_colour_en ||
+    ""
+  ).toLowerCase();
+
+
+  const name =
+    String(
+      props.alert_name_en || ""
+    ).toLowerCase();
+
+
+  if(
+    type.includes("warning") ||
+    name.includes("warning")
+  )
+    return "warning";
+
+
+  if(
+    type.includes("watch") ||
+    name.includes("watch")
+  )
+    return "watch";
+
+
+  return "statement";
+}
+
+
+
+function getWeatherBadge(props){
+
+  const name =
+    String(
+      props.alert_short_name_en ||
+      props.alert_name_en ||
+      "WEATHER"
+    ).toUpperCase();
+
+
+  if(name.includes("WARNING"))
+    return "WEATHER WARNING";
+
+
+  if(name.includes("WATCH"))
+    return "WEATHER WATCH";
+
+
+  return "WEATHER ALERT";
+}
+
+
+
+async function getJSON(url){
+
+  const response =
+    await fetch(
+      url,
+      {
+        cache:"no-store"
+      }
+    );
+
+
+  if(!response.ok){
+
+    throw new Error(
+      `HTTP ${response.status}`
+    );
+
+  }
+
+
+  return response.json();
+}
+
+
+
+function incidentItem(row){
+
+  const info =
+    shortText(
+      row.incident_info ||
+      "Traffic incident",
+      110
+    );
+
+
+  const desc =
+    shortText(
+      row.description || "",
+      110
+    );
+
+
+  const text =
+    desc && desc !== info
+      ? `${info} — ${desc}`
+      : info;
+
+
+  return {
+
+    type:"incident",
+
+    badge:"INCIDENT",
+
+    message:text,
+
+    time:
+      row.modified_dt ||
+      row.start_dt ||
+      "",
+
+    sortDate:
+      new Date(
+        row.modified_dt ||
+        row.start_dt ||
+        0
+      ).getTime()
+
+  };
+}
+
+
+
+function weatherItem(feature){
+
+  const p =
+    feature.properties || {};
+
+
+  const alertName =
+    p.alert_short_name_en ||
+    p.alert_name_en ||
+    "Weather alert";
+
+
+  const featureName =
+    p.feature_name_en ||
+    "Calgary area";
+
+
+  const detail =
+    shortText(
+      p.alert_text_en || "",
+      105
+    );
+
+
+  let message =
+    `${alertName} — ${featureName}`;
+
+
+  if(detail)
+    message += ` — ${detail}`;
+
+
+  return {
+
+    type:
+      getWeatherClass(p),
+
+    badge:
+      getWeatherBadge(p),
+
+    message:
+      shortText(
+        message,
+        180
+      ),
+
+    time:
+      p.publication_datetime ||
+      p.validity_datetime ||
+      "",
+
+    sortDate:
+      new Date(
+        p.publication_datetime ||
+        p.validity_datetime ||
+        0
+      ).getTime()
+
+  };
+}
+
+
+
+function render(items){
+
+  if(!items.length){
+
+    items = [{
+
+      type:"clear",
+
+      badge:"STATUS",
+
+      message:
+        "No current traffic incidents or Calgary-area weather alerts were returned.",
+
+      time:
+        new Date().toISOString(),
+
+      sortDate:
+        Date.now()
+
+    }];
+
+  }
+
+
+  const itemHTML =
+    items.map(
+      item => `
+
+      <div class="update">
+
+        <span class="badge ${escapeHTML(item.type)}">
+          ${escapeHTML(item.badge)}
+        </span>
+
+        <span class="message">
+          ${escapeHTML(item.message)}
+        </span>
+
+        <span class="time">
+          ${escapeHTML(localTime(item.time))}
+        </span>
+
+      </div>
+
+    `
+    ).join("");
+
+
+  /*
+  Duplicate the content so the ticker
+  can continuously loop.
+  */
+
+  track.innerHTML =
+    itemHTML + itemHTML;
+
+
+  /*
+  Restart animation after refresh
+  */
+
+  track.style.animation =
+    "none";
+
+  track.offsetHeight;
+
+  track.style.animation =
+    "";
+
+}
+
+
+
+async function refresh(){
+
+  document
+    .getElementById("refresh")
+    .textContent =
+    "Updating…";
+
+
+  const results =
+    await Promise.allSettled([
+
+      getJSON(INCIDENT_API),
+
+      getJSON(WEATHER_API)
+
+    ]);
+
+
+  const updates = [];
+
+  let sourcesOK = 0;
+
+
+
+  /*
+  Calgary traffic incidents
+  */
+
+  if(
+    results[0].status ===
+    "fulfilled"
+  ){
+
+    sourcesOK++;
+
+
+    const incidents =
+      results[0].value || [];
+
+
+    incidents
+      .slice(0,10)
+      .forEach(
+        x =>
+          updates.push(
+            incidentItem(x)
+          )
+      );
+
+  }
+
+  else{
+
+    console.error(
+      "Traffic API error:",
+      results[0].reason
+    );
+
+  }
+
+
+
+  /*
+  Environment Canada
+  weather alerts
+  */
+
+  if(
+    results[1].status ===
+    "fulfilled"
+  ){
+
+    sourcesOK++;
+
+
+    const weather =
+      results[1].value?.features ||
+      [];
+
+
+    if(weather.length){
+
+      weather
+        .slice(0,10)
+        .forEach(
+          x =>
+            updates.push(
+              weatherItem(x)
+            )
+        );
+
+    }
+
+    else{
+
+      updates.push({
+
+        type:"clear",
+
+        badge:"WEATHER",
+
+        message:
+          "No active Environment Canada weather alerts intersecting the Calgary area.",
+
+        time:
+          new Date()
+            .toISOString(),
+
+        sortDate:
+          Date.now()
+
+      });
+
+    }
+
+  }
+
+  else{
+
+    console.error(
+      "Weather API error:",
+      results[1].reason
+    );
+
+  }
+
+
+
+  /*
+  Newest updates first
+  */
+
+  updates.sort(
+    (a,b) =>
+      b.sortDate -
+      a.sortDate
+  );
+
+
+  render(
+    updates.slice(0,18)
+  );
+
+
+
+  const refresh =
+    document
+      .getElementById(
+        "refresh"
+      );
+
+
+  const pulse =
+    document
+      .getElementById(
+        "pulse"
+      );
+
+
+
+  /*
+  Both APIs connected
+  */
+
+  if(sourcesOK === 2){
+
+    refresh.textContent =
+      "Updated " +
+
+      new Date()
+        .toLocaleTimeString(
+          "en-CA",
+          {
+            timeZone:
+              "America/Edmonton",
+
+            hour:
+              "2-digit",
+
+            minute:
+              "2-digit"
+          }
+        );
+
+
+    refresh
+      .classList
+      .remove("error");
+
+
+    pulse.style.background =
+      "var(--green)";
+
+  }
+
+
+
+  /*
+  One API failed
+  */
+
+  else if(
+    sourcesOK === 1
+  ){
+
+    refresh.textContent =
+      "1 source unavailable";
+
+
+    refresh
+      .classList
+      .add("error");
+
+
+    pulse.style.background =
+      "var(--orange)";
+
+  }
+
+
+
+  /*
+  Both APIs failed
+  */
+
+  else{
+
+    render([{
+
+      type:"warning",
+
+      badge:"OFFLINE",
+
+      message:
+        "Live feeds are currently unavailable. The widget will retry automatically.",
+
+      time:
+        new Date()
+          .toISOString(),
+
+      sortDate:
+        Date.now()
+
+    }]);
+
+
+    refresh.textContent =
+      "Feeds unavailable";
+
+
+    refresh
+      .classList
+      .add("error");
+
+
+    pulse.style.background =
+      "var(--red)";
+
+  }
+
+}
+
+
+
+function updateClock(){
+
+  document
+    .getElementById(
+      "clock"
+    )
+    .textContent =
+
+      new Date()
+        .toLocaleTimeString(
+          "en-CA",
+          {
+
+            timeZone:
+              "America/Edmonton",
+
+            hour:
+              "2-digit",
+
+            minute:
+              "2-digit"
+
+          }
+        );
+
+}
+
+
+
+updateClock();
+
+
+setInterval(
+  updateClock,
+  1000
+);
+
+
+
+refresh();
+
+
+/*
+Refresh live data
+every 5 minutes
+*/
+
+setInterval(
+  refresh,
+  5 * 60 * 1000
+);
+
+</script>
+
+</body>
+</html>
